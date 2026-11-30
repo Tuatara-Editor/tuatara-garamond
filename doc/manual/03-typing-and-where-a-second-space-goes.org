@@ -46,6 +46,7 @@ Chapter 2 of Tuatara's manual covers the sentence commands.
 
 ** What a sentence's end is
 
-A letter, then =.=, =?=, =!=, =…= or =‽=, then any closing quotes or brackets.
-A list item's number (1. or 10.) ends no sentence, because no letter comes
-before its full stop.
+A letter, a digit or a closing bracket, then =.=, =?=, =!=, =…= or =‽=, then
+any closing quotes or brackets: "It began in 2024." and "(see below)." end
+sentences. A list item's number (1. or 10.), a number that begins its line
+after any indentation, ends none.

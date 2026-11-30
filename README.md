@@ -6,17 +6,9 @@ Read the manual:
 One space or two after a full stop, kept by the document itself.
 
 How far apart sentences are is a property of a document, so the document says
-it in its own `Local Variables:` block:
-
-```
-# Local Variables:
-# sentence-end-double-space: t
-# End:
-```
-
-A file that says nothing is left alone. Typing, filling and the sentence
-commands then follow the spacing the file asks for. One of the Tuatara
-project's packages, not part of the editor.
+it in its own `Local Variables:` block. A file that says nothing is left alone.
+Typing, filling and the sentence commands then follow the spacing the file asks
+for. One of the Tuatara project's packages, not part of the editor.
 
 The manual says how to set the spacing of a buffer and change a text to match,
 what typing does and where a second space goes, and lists every command and
@@ -54,8 +46,10 @@ On a machine with internet:
 
 ```sh
 git clone https://github.com/Tuatara-Editor/tuatara-garamond
-git -C tuatara-garamond verify-tag "$(git -C tuatara-garamond describe --tags --abbrev=0)"
+git -C tuatara-garamond verify-commit HEAD
 ```
+
+The second command checks who signed the last commit.
 
 Copy the directory to the other machine, for instance to
 `~/tuatara-packages/tuatara-garamond`, and name it in the init file:
@@ -70,10 +64,10 @@ internet".
 
 ## Credits
 
-Made from the Emacs package of the same name, by Michael A Jones:
+Made from garamond, by Michael A Jones:
 [github.com/YardQuit/garamond](https://github.com/YardQuit/garamond).
 
-## License
+## Licence
 
 GPL-3.0-or-later; see `LICENSE` at the top of this repository.
 

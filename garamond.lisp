@@ -4,7 +4,7 @@
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "garamond") in
 ;;;; the init file. Made from garamond (github.com/YardQuit/garamond), by
-;;;; Michael A Jones; README.md says more.
+;;;; Michael A Jones; its manual (doc/manual/) says more.
 ;;;;
 ;;;; One space or two after a full stop is a property of a document, so the
 ;;;; document says which in its own Local Variables: block,
@@ -82,18 +82,25 @@ makes, where nobody writes prose.
 ;;; Where a sentence ends
 
 (defun garamond-sentence-end-before (buffer position)
-  "When the text of BUFFER before POSITION ends a sentence, a letter then . ?
-! … or ‽ then any closing quotes or brackets: the position just after its
-punctuation; else NIL. A list item's number (1. 10.) ends none, as no letter
-comes before its full stop."
+  "When the text of BUFFER before POSITION ends a sentence, a letter, a digit
+or a closing bracket then . ? ! … or ‽ then any closing quotes or brackets:
+the position just after its punctuation; else NIL. A list item's number (1.
+10.), a number that begins its line after any indentation, ends none."
   (let ((p position))
     (loop while (and (plusp p) (sentence-closing-char-p (buffer-char-before buffer p)))
           do (setf p (buffer-forward-char buffer p -1)))
     (when (and (plusp p) (sentence-end-char-p (buffer-char-before buffer p)))
-      (let ((before (buffer-forward-char buffer p -1)))
-        (and (plusp before)
-             (alpha-char-p (buffer-char-before buffer before))
-             p)))))
+      (let* ((before (buffer-forward-char buffer p -1))
+             (c (and (plusp before) (buffer-char-before buffer before))))
+        (cond ((null c) nil)
+              ((or (alpha-char-p c) (find c ")]}")) p)
+              ((digit-char-p c)
+               (let ((at before))
+                 (loop while (and (plusp at) (digit-char-p (buffer-char-before buffer at)))
+                       do (setf at (buffer-forward-char buffer at -1)))
+                 (loop while (and (plusp at) (member (buffer-char-before buffer at) '(#\Space #\Tab)))
+                       do (setf at (buffer-forward-char buffer at -1)))
+                 (and (plusp at) (char/= (buffer-char-before buffer at) #\Newline) p))))))))
 
 ;;; Typing
 
@@ -263,12 +270,13 @@ sentence; not after a list item's number, nor in code, tables, links or maths
   "Make every run of spaces after a sentence's end in the selection, or the
 whole buffer without one, 1 or 2 spaces, as one change, then say the buffer
 uses that spacing as \\[garamond-set-spacing] does. A sentence's end here is
-. ? ! … or ‽ after a letter, with any closing quotes or brackets, before more
-text on the line. After an abbreviation's full stop (e.g., Dr.) there is
-always one space, as filling leaves it. Line breaks, indentation, a list
-item's number and what is not prose (code, tables, links, maths) are left as
-they are. A count gives the spacing, else it is asked; whether to write it in
-the file is asked only for the whole buffer."
+. ? ! … or ‽ after a letter, a digit or a closing bracket, with any closing
+quotes or brackets, before more text on the line
+\(GARAMOND-SENTENCE-END-BEFORE). After an abbreviation's full stop (e.g., Dr.)
+there is always one space, as filling leaves it. Line breaks, indentation, a
+list item's number and what is not prose (code, tables, links, maths) are
+left as they are. A count gives the spacing, else it is asked; whether to
+write it in the file is asked only for the whole buffer."
   (let* ((b (current-buffer))
          (region (selected-region b))
          (start (if region (first region) 0))

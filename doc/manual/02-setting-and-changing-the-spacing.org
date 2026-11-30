@@ -28,8 +28,8 @@ never runs in (chapter 4).
 =M-x garamond-adjust-spacing= does the same and then changes the text. Every gap
 after a sentence's end in the selection, or in the whole buffer when there is no
 selection, becomes 1 or 2 spaces, as one change. A sentence's end is =.=, =?=,
-=!=, =…= or =‽= after a letter, with any closing quotes or brackets, and more
-text on the same line.
+=!=, =…= or =‽= after a letter, a digit or a closing bracket, with any closing
+quotes or brackets, and more text on the same line.
 
 The gap after an abbreviation (for example Dr.) is made one space, as filling
 leaves it. A list item's number, line breaks, indentation and anything that is
@@ -39,6 +39,9 @@ when the whole buffer is changed.
 
 When it has finished, the command says how many sentence breaks it made, and
 how many gaps after abbreviations it made one space.
+
+It works on at most 32 MiB (33.6 MB) at once. On more it says so and changes
+nothing: select a part. A read-only buffer is refused.
 
 #+table: commands garamond-adjust-spacing
 

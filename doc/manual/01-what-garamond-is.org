@@ -20,8 +20,8 @@ Variables:= block:
 nothing is left alone. Where it does say, typing, filling and the sentence
 commands follow the spacing the file asks for.
 
-It is a package, not part of the editor. It is made from the Emacs package of
-the same name, by Michael A Jones.
+It is a package, not part of the editor. It is made from garamond, by Michael A
+Jones.
 
 ** Seeing that it works
 

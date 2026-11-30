@@ -94,6 +94,11 @@ frontend, as a second value."
     (is string= (format nil "One.  Two.  Three!  Four e.g. five.~%1.  Item.~%  Indented.~%")
         (session-text (nth-value 1 (run-keys "M-x t e x t - m o d e RET C-SPC C-u 2 M-x g a r a m o n d - a d j u s t - s p a c i n g RET"
                                              :text text :width 80))))
+    ;; a sentence may end in a number or a bracket; a number that begins its line is a list item's
+    (is string= (format nil "It began in 2024. Then (see below). Then.~%  10.  Item.~%")
+        (session-text (nth-value 1 (run-keys "M-x t e x t - m o d e RET C-u 1 M-x g a r a m o n d - a d j u s t - s p a c i n g RET"
+                                             :text (format nil "It began in 2024.  Then (see below).  Then.~%  10.  Item.~%")
+                                             :width 80))))
     ;; in Org, a source block's text is left as it is
     (is string= (format nil "A.  B.~%#+begin_src sh~%echo a. b~%#+end_src~%")
         (session-text (nth-value 1 (run-keys "M-x o r g - m o d e RET C-u 2 M-x g a r a m o n d - a d j u s t - s p a c i n g RET"
