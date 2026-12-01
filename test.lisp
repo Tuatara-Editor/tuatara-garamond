@@ -183,3 +183,7 @@ frontend, as a second value."
            (tuatara.defaults::set-major-mode b 'tuatara.defaults::text-mode)
            (is equal '((19 20 . 2)) (garamond::garamond-gaps b 0 (tuatara.buffer:buffer-size b) 2)))
       (tuatara.buffer:kill-buffer b))))
+
+(define-test (garamond adjust-spacing-once-among-cursors)
+  ;; the spacing belongs to the whole buffer: asked and made once, at the real cursor, never once per cursor
+  (true (tuatara.command:once-at-cursors-p 'garamond::garamond-adjust-spacing)))

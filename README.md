@@ -21,7 +21,7 @@ setting.
 
 ## What it needs
 
-- Tuatara 0.90.25 or later.
+- Tuatara 0.90.52 or later.
 - No other program.
 
 ## Installing it, step by step

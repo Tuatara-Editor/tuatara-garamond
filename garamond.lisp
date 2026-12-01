@@ -1,6 +1,6 @@
 ;;;; garamond.lisp --- The spaces between sentences, kept by the document itself: garamond.
 ;;;; Copyright (C) 2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.25
+;;;; Needs: Tuatara 0.90.52
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "garamond") in
 ;;;; the init file. Made from garamond (github.com/YardQuit/garamond), by
@@ -143,7 +143,7 @@ number."
                  (delete-spans buffer (list (cons (+ run 2) end)) :group t)
                  (setf (buffer-point buffer) (+ run 2)))))))))
 
-(define-command garamond-mode ()
+(define-command garamond-mode (:cursors :once)
   "Make one space typed after a sentence's end two in the current buffer, or
 stop. It acts only while the buffer's sentences are two spaces apart (the mode
 line says 2S; 1S while they are one apart, the mode on and waiting), only in
@@ -216,7 +216,7 @@ Variables: block (the buffer left modified). How the message saying so ends."
                        (t (set-file-local-setting buffer "sentence-end-double-space" (= spaces 2))
                           "; written in the file")))))
 
-(define-command garamond-set-spacing ()
+(define-command garamond-set-spacing (:cursors :once)
   "Say how many spaces, 1 or 2, are between the current buffer's sentences,
 changing none of its text: filling, the sentence commands and typing
 \(\\[garamond-mode], switched on) follow it. A count gives it (C-u 2), else
@@ -266,7 +266,7 @@ sentence; not after a list item's number, nor in code, tables, links or maths
                     (funcall prose-p (buffer-forward-char buffer stop -1)))
           collect (list* from to wide))))
 
-(define-command garamond-adjust-spacing ()
+(define-command garamond-adjust-spacing (:cursors :once)
   "Make every run of spaces after a sentence's end in the selection, or the
 whole buffer without one, 1 or 2 spaces, as one change, then say the buffer
 uses that spacing as \\[garamond-set-spacing] does. A sentence's end here is
@@ -311,7 +311,7 @@ true when taken."
       (setf (buffer-local buffer :garamond) t))
     t))
 
-(define-command garamond-follow-declarations-mode ()
+(define-command garamond-follow-declarations-mode (:cursors :once)
   "Have a file that says how far apart its sentences are switch
 \\[garamond-mode] on as it is opened, or stop (*GARAMOND-FOLLOW-DECLARATIONS*,
 on as the package is loaded). With a count, on when it is positive, off when
@@ -373,7 +373,7 @@ with :FILL): the diagnosis a paragraph, the rest lines set in."
               (length *removed-sentence-abbreviations*) (length *extra-sentence-abbreviations*))
       (format out "~%Diagnosis~%~%~a~%" (garamond-diagnosis buffer)))))
 
-(define-command garamond-doctor ()
+(define-command garamond-doctor (:cursors :once)
   "Show in *Help* what Garamond does in the current buffer and why: whether
 its file says its spacing, the spacing in force, whether \\[garamond-mode] is
 on and where a second space goes, the settings, and the likeliest reason for
