@@ -26,10 +26,8 @@ Jones.
 ** Seeing that it works
 
 Open a file with a =Local Variables:= block that says
-=sentence-end-double-space: t=. The mode line shows =2S=. =1S= means the file
-asks for one space between sentences. Bracketed, =(2S)= or =(1S)=, it means
-=*garamond-double-space-on-typing*= is nil: the spacing is shown, and typing
-is left alone.
+=sentence-end-double-space: t=. The mode line shows =2S=. Chapter 3 says what
+it shows in the other cases.
 
 ** What this manual covers
 

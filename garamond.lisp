@@ -41,8 +41,8 @@
 It applies with \\[garamond-mode] on, in a buffer whose sentences are two
 spaces apart, and is read afresh at every space typed.
 - t: the one space typed becomes two.
-- nil: typing is left alone, the spacing still said in the mode line,
-  bracketed: (2S)."
+- nil: typing is left alone; the mode line still says the spacing, in
+  brackets, as (2S)."
   :values boolean)
 
 (define-package-setting *garamond-persist* t
@@ -157,7 +157,7 @@ is zero or less."
   (let* ((b (current-buffer)) (on (switched-by-count (garamond-on-p b))))
     (when on
       (let ((refused (garamond-refusal b)))
-        (when refused (error "Garamond will not run here: ~a" refused))))
+        (when refused (refuse "Garamond will not run here: ~a" refused))))
     (setf (buffer-local b :garamond) on)
     (message "Garamond ~:[off~;on: ~:*~a~]"
              (and on (if (sentence-end-double-space-p b)
@@ -191,7 +191,7 @@ has a file that says already, or *GARAMOND-PERSIST* and the answer is yes."
                      (read-whole-number "Spaces between sentences (1 or 2, ~d): " now
                                         :valid (lambda (n) (<= 1 n 2)) :refusal "1 or 2."))))
     (unless (member spaces '(1 2))
-      (error "Sentences are 1 or 2 spaces apart, not ~a" spaces))
+      (refuse "Sentences are 1 or 2 spaces apart, not ~a" spaces))
     (values spaces
             (and whole
                  (buffer-file b)

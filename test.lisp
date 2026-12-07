@@ -151,6 +151,8 @@ frontend, as a second value."
          (progn
            (tuatara.defaults::set-major-mode b 'tuatara.defaults::special-mode)
              (true (garamond::garamond-refusal b))
+           ;; refused in words, as a request that cannot be met
+           (fail (tuatara:with-buffer-current (b) (garamond::garamond-mode)) 'tuatara:refusal)
            (tuatara.defaults::set-major-mode b 'tuatara.defaults::text-mode)
              (false (garamond::garamond-refusal b)))
       (tuatara.buffer:kill-buffer b)))
