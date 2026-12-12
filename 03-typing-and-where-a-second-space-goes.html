@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>garamond Manual</strong>
-<small>for Tuatara 0.90.25 and later</small>
+<small>for Tuatara 0.90.52 and later</small>
 <p class="tools"><a href="all.html">All on one page</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -29,7 +29,9 @@
 doing so. It acts only while the buffer's sentences are two spaces apart. The
 mode line says <code>2S</code> then. While they are one apart it says <code>1S</code>, and the mode
 waits. It also acts only in prose, and never after an abbreviation or a list
-item's number. A run of more spaces typed is made two.</p>
+item's number. A run of more spaces typed is made two. With
+<code>*garamond-double-space-on-typing*</code> set to nil the mode makes nothing two, and
+the mode line says the spacing in brackets, as <code>(2S)</code> or <code>(1S)</code>.</p>
 <p>A count turns it on when it is positive and off when it is zero or less. It is
 turned on by itself in a file that says its spacing, and by
 <code>garamond-set-spacing</code> and <code>garamond-adjust-spacing</code>.</p>
@@ -60,9 +62,10 @@ pass over. Add your own with <code>*extra-sentence-abbreviations*</code> and tak
 Tuatara's out with <code>*removed-sentence-abbreviations*</code>, both in the init file.
 Chapter 2 of Tuatara's manual covers the sentence commands.</p>
 <h2 id="what-a-sentences-end-is"><span class="num">3.4</span> What a sentence's end is</h2>
-<p>A letter, then <code>.</code>, <code>?</code>, <code>!</code>, <code>…</code> or <code>‽</code>, then any closing quotes or brackets.
-A list item's number (1. or 10.) ends no sentence, because no letter comes
-before its full stop.</p>
+<p>A letter, a digit or a closing bracket, then <code>.</code>, <code>?</code>, <code>!</code>, <code>…</code> or <code>‽</code>, then
+any closing quotes or brackets: &quot;It began in 2024.&quot; and &quot;(see below).&quot; end
+sentences. A list item's number (1. or 10.), a number that begins its line
+after any indentation, ends none.</p>
 <div class="node end"><span>Previous: <a href="02-setting-and-changing-the-spacing.html">Setting and changing the spacing</a></span><span>Next: <a href="04-settings-and-finding-out-why.html">Settings and finding out why nothing happens</a></span><span>Up: <a href="index.html">Contents</a></span></div>
 </article>
 </main>

@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>garamond Manual</strong>
-<small>for Tuatara 0.90.25 and later</small>
+<small>for Tuatara 0.90.52 and later</small>
 <p class="tools"><a href="index.html">By chapter</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -22,7 +22,7 @@
 <main>
 <article>
 <h1>garamond Manual</h1>
-<p class="lead">for Tuatara 0.90.25 and later, every chapter on one page</p>
+<p class="lead">for Tuatara 0.90.52 and later, every chapter on one page</p>
 <p>This manual is written with modal editing on, first and foremost. Where a command also has a key that works with modal editing off, it is given as well, as the non-modal key.</p>
 <section class="chapter" id="01-what-garamond-is">
 <h1 id="01-what-garamond-is--what-garamond-is">What garamond is</h1>
@@ -38,12 +38,12 @@ Variables:</code> block:</p>
 <p><code>t</code> means two spaces after a sentence's end, <code>nil</code> means one. A file that says
 nothing is left alone. Where it does say, typing, filling and the sentence
 commands follow the spacing the file asks for.</p>
-<p>It is a package, not part of the editor. It is made from the Emacs package of
-the same name, by the same author.</p>
+<p>It is a package, not part of the editor. It is made from garamond, by Michael A
+Jones.</p>
 <h2 id="01-what-garamond-is--seeing-that-it-works"><span class="num">1.1</span> Seeing that it works</h2>
 <p>Open a file with a <code>Local Variables:</code> block that says
-<code>sentence-end-double-space: t</code>. The mode line shows <code>2S</code>. <code>1S</code> means the file
-asks for one space between sentences.</p>
+<code>sentence-end-double-space: t</code>. The mode line shows <code>2S</code>. Chapter 3 says what
+it shows in the other cases.</p>
 <h2 id="01-what-garamond-is--what-this-manual-covers"><span class="num">1.2</span> What this manual covers</h2>
 <ul>
 <li>Chapter 2 says how to tell a buffer its spacing, and how to change a whole
@@ -80,8 +80,8 @@ never runs in (chapter 4).</p>
 <p><code>M-x garamond-adjust-spacing</code> does the same and then changes the text. Every gap
 after a sentence's end in the selection, or in the whole buffer when there is no
 selection, becomes 1 or 2 spaces, as one change. A sentence's end is <code>.</code>, <code>?</code>,
-<code>!</code>, <code>…</code> or <code>‽</code> after a letter, with any closing quotes or brackets, and more
-text on the same line.</p>
+<code>!</code>, <code>…</code> or <code>‽</code> after a letter, a digit or a closing bracket, with any closing
+quotes or brackets, and more text on the same line.</p>
 <p>The gap after an abbreviation (for example Dr.) is made one space, as filling
 leaves it. A list item's number, line breaks, indentation and anything that is
 not prose are left as they are (chapter 3). A count gives the spacing and
@@ -89,6 +89,8 @@ otherwise it is asked. Whether to write the spacing in the file is asked only
 when the whole buffer is changed.</p>
 <p>When it has finished, the command says how many sentence breaks it made, and
 how many gaps after abbreviations it made one space.</p>
+<p>It works on at most 32 MiB (33.6 MB) at once. On more it says so and changes
+nothing: select a part. A read-only buffer is refused.</p>
 <div class="tablewrap"><table>
 <thead>
 <tr><th>Modal</th><th>Non-modal</th><th>Command</th><th>What it does</th></tr>
@@ -112,7 +114,9 @@ written to by these commands. They say so instead.</p>
 doing so. It acts only while the buffer's sentences are two spaces apart. The
 mode line says <code>2S</code> then. While they are one apart it says <code>1S</code>, and the mode
 waits. It also acts only in prose, and never after an abbreviation or a list
-item's number. A run of more spaces typed is made two.</p>
+item's number. A run of more spaces typed is made two. With
+<code>*garamond-double-space-on-typing*</code> set to nil the mode makes nothing two, and
+the mode line says the spacing in brackets, as <code>(2S)</code> or <code>(1S)</code>.</p>
 <p>A count turns it on when it is positive and off when it is zero or less. It is
 turned on by itself in a file that says its spacing, and by
 <code>garamond-set-spacing</code> and <code>garamond-adjust-spacing</code>.</p>
@@ -143,9 +147,10 @@ pass over. Add your own with <code>*extra-sentence-abbreviations*</code> and tak
 Tuatara's out with <code>*removed-sentence-abbreviations*</code>, both in the init file.
 Chapter 2 of Tuatara's manual covers the sentence commands.</p>
 <h2 id="03-typing-and-where-a-second-space-goes--what-a-sentences-end-is"><span class="num">3.4</span> What a sentence's end is</h2>
-<p>A letter, then <code>.</code>, <code>?</code>, <code>!</code>, <code>…</code> or <code>‽</code>, then any closing quotes or brackets.
-A list item's number (1. or 10.) ends no sentence, because no letter comes
-before its full stop.</p>
+<p>A letter, a digit or a closing bracket, then <code>.</code>, <code>?</code>, <code>!</code>, <code>…</code> or <code>‽</code>, then
+any closing quotes or brackets: &quot;It began in 2024.&quot; and &quot;(see below).&quot; end
+sentences. A list item's number (1. or 10.), a number that begins its line
+after any indentation, ends none.</p>
 </section>
 <section class="chapter" id="04-settings-and-finding-out-why">
 <h1 id="04-settings-and-finding-out-why--settings-and-finding-out-why-nothing-happens">Settings and finding out why nothing happens</h1>
