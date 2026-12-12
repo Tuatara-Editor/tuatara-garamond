@@ -70,12 +70,22 @@ frontend, as a second value."
   (is string= "Run ~ls a. b~"
       (garamond-typed-text "org-mode" "C-b C-b SPC" :text "Run ~ls a.b~")))
 
+(defun garamond-lisp-syntax-p ()
+  "True when Tuatara has a syntax tree for a buffer in Lisp mode here: its grammar library is found. Where it is
+not (a tree of the source without the built grammars), a comment cannot be told from code."
+  (multiple-value-bind (f editor) (run-keys "M-x l i s p - m o d e RET" :text "" :width 80)
+    (declare (ignore f))
+    (and (tuatara.syntax:buffer-syntax (session-buffer editor)) t)))
+
 (define-test (garamond typing-in-comments)
   ;; in another language, only in its comments
-  (is string= (format nil ";; One.  Two~%(list 1. 2)")
-      (garamond-typed-text "lisp-mode" "M-< C-e SPC T w o" :text (format nil ";; One.~%(list 1. 2)")))
-  (is string= "(format t \"Hi. there\")"
-      (garamond-typed-text "lisp-mode" "M-< C-e C-b C-b SPC t h e r e" :text "(format t \"Hi.\")")))
+  (if (not (garamond-lisp-syntax-p))
+      (skip "no Lisp grammar is built here: a comment cannot be told from code" (true nil))
+      (progn
+        (is string= (format nil ";; One.  Two~%(list 1. 2)")
+            (garamond-typed-text "lisp-mode" "M-< C-e SPC T w o" :text (format nil ";; One.~%(list 1. 2)")))
+        (is string= "(format t \"Hi. there\")"
+            (garamond-typed-text "lisp-mode" "M-< C-e C-b C-b SPC t h e r e" :text "(format t \"Hi.\")")))))
 
 (define-test (garamond adjusting)
   (let ((tuatara.defaults::*modal-editing* nil)
@@ -174,9 +184,16 @@ frontend, as a second value."
   (is string= "Say =x. y"
       (garamond-typed-text "org-mode" "SPC y" :text "Say =x."))
   ;; a blank before a carriage return and a newline is no gap after a sentence
-  (is equal '((12 . 14)) (garamond::garamond-gap-runs (format nil "End. ~c~%Next.  More" #\Return)))
-  (is equal '((4 . 6) (11 . 12)) (garamond::garamond-gap-runs "Ünë.  Two?” Three"))
-  (is equal '((6 . 8) (15 . 16)) (garamond::runs-octets "Ünë.  Two?” Three" '((4 . 6) (11 . 12)) 0))
+  (flet ((gaps (text spaces)
+           (let ((b (tuatara.buffer:make-buffer "*garamond-gaps*" :text text)))
+             (unwind-protect
+                  (progn (tuatara.defaults::set-major-mode b 'tuatara.defaults::text-mode)
+                         (garamond::garamond-gaps b 0 (tuatara.buffer:buffer-size b) spaces))
+               (tuatara.buffer:kill-buffer b)))))
+    (is equal '((12 14 . 1)) (gaps (format nil "End. ~c~%Next.  More" #\Return) 1))
+    ;; octets, not characters: the accents and the closing quote take two and three
+    (is equal '((15 16 . 2)) (gaps "Ünë.  Two?” Three" 2))
+    (is equal '((6 8 . 1)) (gaps "Ünë.  Two?” Three" 1)))
   ;; adjusted, a file with such lines keeps them as they are
   (let ((b (tuatara.buffer:make-buffer "*garamond-crlf*"
                                        :text (format nil "One. ~c~%Two.  Three. Four~c~%" #\Return #\Return))))
@@ -185,6 +202,51 @@ frontend, as a second value."
            (tuatara.defaults::set-major-mode b 'tuatara.defaults::text-mode)
            (is equal '((19 20 . 2)) (garamond::garamond-gaps b 0 (tuatara.buffer:buffer-size b) 2)))
       (tuatara.buffer:kill-buffer b))))
+
+(defun garamond-reference-gaps (buffer start end spaces)
+  "What GARAMOND-GAPS finds, found as it was before it went through the text once: the runs of spaces by a
+regular expression, the rules read back in the buffer one run at a time."
+  (let* ((text (tuatara.buffer:buffer-string buffer :start start :end end))
+         (scanner (cl-ppcre:create-scanner (format nil "[~a][~a]*( +)(?=[^ \\t\\r\\n])"
+                                                   (cl-ppcre:quote-meta-chars tuatara:*sentence-enders*)
+                                                   (cl-ppcre:quote-meta-chars tuatara:*sentence-closers*))))
+         (runs '())
+         (prose-p (tuatara:prose-test buffer)))
+    (cl-ppcre:do-scans (s e group-starts group-ends scanner text)
+      (push (cons (aref group-starts 0) (aref group-ends 0)) runs))
+    (let ((index 0) (octet start))
+      (loop for (from . to) in (nreverse runs)
+            do (incf octet (tuatara.text:string-octet-length text :start index :end from))
+            append (let* ((o-from octet)
+                          (o-to (+ octet (tuatara.text:string-octet-length text :start from :end to)))
+                          (stop (garamond::garamond-sentence-end-before buffer o-from))
+                          (wide (if (and stop (tuatara:abbreviation-before-p buffer stop)) 1 spaces)))
+                     (setf octet o-to index to)
+                     (when (and stop (/= (- o-to o-from) wide)
+                                (funcall prose-p (tuatara.buffer:buffer-forward-char buffer stop -1)))
+                       (list (list* o-from o-to wide))))))))
+
+(define-test (garamond gaps-as-found-before)
+  ;; the one pass over the text finds what the regular expression and the buffer's own reading found
+  (let ((pieces #("Dr." "e.g." "end." "word" "1." "10." "(see)" "x)." "\"" "?" "”" "Ünë" "…" "!" "." " " " " "  "
+                  "   " "~%" "~c" "	" "p." "Fig." "etc." "a" "B2" "(a)" "。"))
+        (state (sb-ext:seed-random-state 42)))
+    (dotimes (round 300)
+      (let* ((text (with-output-to-string (out)
+                     (dotimes (k (+ 5 (random 60 state)))
+                       (write-string (format nil (aref pieces (random (length pieces) state)) #\Return) out))))
+             (one (random (1+ (length text)) state))
+             (two (random (1+ (length text)) state))
+             (start (tuatara.text:string-octet-length text :end (min one two)))
+             (end (tuatara.text:string-octet-length text :end (max one two)))
+             (b (tuatara.buffer:make-buffer "*garamond-reference*" :text text)))
+        (unwind-protect
+             (progn
+               (tuatara.defaults::set-major-mode b 'tuatara.defaults::text-mode)
+               (dolist (spaces '(1 2))
+                 (is equal (garamond-reference-gaps b start end spaces) (garamond::garamond-gaps b start end spaces)
+                     "~s from ~d to ~d, ~d spaces" text start end spaces)))
+          (tuatara.buffer:kill-buffer b))))))
 
 (define-test (garamond adjust-spacing-once-among-cursors)
   ;; the spacing belongs to the whole buffer: asked and made once, at the real cursor, never once per cursor

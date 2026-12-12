@@ -81,26 +81,44 @@ makes, where nobody writes prose.
 
 ;;; Where a sentence ends
 
+(defun garamond-sentence-end-at (position char-before step-back)
+  "When the text before POSITION ends a sentence, a letter, a digit or a closing
+bracket then . ? ! … or ‽ then any closing quotes or brackets: the position
+just after its punctuation; else NIL. A list item's number (1. 10.), a number
+that begins its line after any indentation, ends none. CHAR-BEFORE, a function
+of a position, gives the character before it, NIL at the text's start, and
+STEP-BACK the position of the character before it, so that the rule serves a
+buffer (octets) and a string (indexes) alike."
+  (declare (type function char-before step-back))
+  (let ((p position))
+    (loop for c = (funcall char-before p)
+          while (and c (sentence-closing-char-p c))
+          do (setf p (funcall step-back p)))
+    (let ((ender (funcall char-before p)))
+      (when (and ender (sentence-end-char-p ender))
+        (let* ((before (funcall step-back p))
+               (c (funcall char-before before)))
+          (cond ((null c) nil)
+                ((or (alpha-char-p c) (find c ")]}")) p)
+                ((digit-char-p c)
+                 (let ((at before))
+                   (loop for d = (funcall char-before at)
+                         while (and d (digit-char-p d))
+                         do (setf at (funcall step-back at)))
+                   (loop for d = (funcall char-before at)
+                         while (and d (member d '(#\Space #\Tab)))
+                         do (setf at (funcall step-back at)))
+                   (let ((d (funcall char-before at)))
+                     (and d (char/= d #\Newline) p))))))))))
+
 (defun garamond-sentence-end-before (buffer position)
   "When the text of BUFFER before POSITION ends a sentence, a letter, a digit
 or a closing bracket then . ? ! … or ‽ then any closing quotes or brackets:
 the position just after its punctuation; else NIL. A list item's number (1.
 10.), a number that begins its line after any indentation, ends none."
-  (let ((p position))
-    (loop while (and (plusp p) (sentence-closing-char-p (buffer-char-before buffer p)))
-          do (setf p (buffer-forward-char buffer p -1)))
-    (when (and (plusp p) (sentence-end-char-p (buffer-char-before buffer p)))
-      (let* ((before (buffer-forward-char buffer p -1))
-             (c (and (plusp before) (buffer-char-before buffer before))))
-        (cond ((null c) nil)
-              ((or (alpha-char-p c) (find c ")]}")) p)
-              ((digit-char-p c)
-               (let ((at before))
-                 (loop while (and (plusp at) (digit-char-p (buffer-char-before buffer at)))
-                       do (setf at (buffer-forward-char buffer at -1)))
-                 (loop while (and (plusp at) (member (buffer-char-before buffer at) '(#\Space #\Tab)))
-                       do (setf at (buffer-forward-char buffer at -1)))
-                 (and (plusp at) (char/= (buffer-char-before buffer at) #\Newline) p))))))))
+  (garamond-sentence-end-at position
+                            (lambda (p) (and (plusp p) (buffer-char-before buffer p)))
+                            (lambda (p) (buffer-forward-char buffer p -1))))
 
 ;;; Typing
 
@@ -229,42 +247,98 @@ match as well."
     (let ((said (garamond-declare (current-buffer) spaces persist)))
       (message "This buffer has ~d space~:p between sentences~a" spaces said))))
 
-(defun garamond-gap-runs (text)
-  "The runs of spaces in TEXT after a sentence's end, before more text on the
-same line, each (FROM . TO) in characters, in order: after . ? ! … or ‽
-\(*SENTENCE-ENDERS*) and any closing quotes or brackets (*SENTENCE-CLOSERS*)."
-  (let ((scanner (cl-ppcre:create-scanner (format nil "[~a][~a]*( +)(?=[^ \\t\\r\\n])"
-                                                  (cl-ppcre:quote-meta-chars *sentence-enders*)
-                                                  (cl-ppcre:quote-meta-chars *sentence-closers*))))
-        (runs '()))
-    (cl-ppcre:do-scans (start end group-starts group-ends scanner text)
-      (push (cons (aref group-starts 0) (aref group-ends 0)) runs))
-    (nreverse runs)))
+(declaim (inline garamond-octets))
+(defun garamond-octets (char)
+  "How many octets CHAR takes in a buffer."
+  (let ((code (char-code char)))
+    (cond ((< code #x80) 1) ((< code #x800) 2) ((< code #x10000) 3) (t 4))))
 
-(defun runs-octets (text runs start)
-  "RUNS of TEXT, each (FROM . TO) in characters, in order, as (FROM . TO) in
-octets of a buffer whose text from the octet START is TEXT."
-  (let ((index 0) (octet start))
-    (loop for (from . to) in runs
-          do (incf octet (string-octet-length text :start index :end from))
-          collect (cons octet (incf octet (string-octet-length text :start from :end to)))
-          do (setf index to))))
+(declaim (inline garamond-tail-key))
+(defun garamond-tail-key (last-but-one last)
+  "A number standing for the two characters LAST-BUT-ONE and LAST."
+  (logior (ash (char-code last-but-one) 21) (char-code last)))
+
+(defun garamond-abbreviation-tails (abbreviations)
+  "A table of the last two characters of ABBREVIATIONS (as GARAMOND-TAIL-KEY gives them) to :ANY, for an
+abbreviation of two characters, else to the third characters from the end; each also with its first character
+capitalised, as an abbreviation is read. NIL when there is no use in it, an abbreviation being shorter."
+  (let ((table (make-hash-table)))
+    (dolist (abbreviation abbreviations table)
+      (let ((n (length abbreviation)))
+        (when (< n 2) (return nil))
+        (dolist (form (list abbreviation
+                            (concatenate 'string (string (char-upcase (char abbreviation 0))) (subseq abbreviation 1))))
+          (let ((key (garamond-tail-key (char form (- n 2)) (char form (1- n)))))
+            (cond ((= n 2) (setf (gethash key table) :any))
+                  ((not (eq (gethash key table) :any)) (pushnew (char form (- n 3)) (gethash key table))))))))))
+
+(defun garamond-abbreviation-possible-p (text stop longest tails)
+  "False when the text before the index STOP of TEXT, which starts a line, cannot end in an abbreviation: its
+last characters are none of an abbreviation's (TAILS, from GARAMOND-ABBREVIATION-TAILS), or the LONGEST characters
+before it are all of a word, no abbreviation fitting there after a character that is none. True otherwise, which
+only means that ABBREVIATION-BEFORE-P must say."
+  (and (or (null tails)
+           (let ((entry (and (>= stop 2)
+                             (gethash (garamond-tail-key (char text (- stop 2)) (char text (1- stop))) tails))))
+             (or (eq entry :any) (and entry (>= stop 3) (member (char text (- stop 3)) entry)))))
+       (or (<= (- stop longest) 0)
+           (loop for i from (- stop 2) downto (- stop longest)
+                 thereis (not (let ((c (char text i))) (or (alphanumericp c) (char= c #\_))))))))
 
 (defun garamond-gaps (buffer start end spaces)
   "The runs of spaces of BUFFER from START to END after a sentence's end in
-prose that are not as long as they should be, each (FROM TO . WIDE) in octets
-\(GARAMOND-GAP-RUNS), WIDE the spaces it should have: SPACES, or one after an
-abbreviation (ABBREVIATION-BEFORE-P, as in Dr.), whose full stop ends no
-sentence; not after a list item's number, nor in code, tables, links or maths
-\(PROSE-TEST, Org's parse read once)."
-  (let ((text (buffer-string buffer :start start :end end))
-        (prose-p (prose-test buffer)))
-    (loop for (from . to) in (runs-octets text (garamond-gap-runs text) start)
-          for stop = (garamond-sentence-end-before buffer from)
-          for wide = (if (and stop (abbreviation-before-p buffer stop)) 1 spaces)
-          when (and stop (/= (- to from) wide)
-                    (funcall prose-p (buffer-forward-char buffer stop -1)))
-          collect (list* from to wide))))
+prose that are not as long as they should be, each (FROM TO . WIDE) in octets,
+WIDE the spaces it should have: SPACES, or one after an abbreviation
+\(ABBREVIATION-BEFORE-P, as in Dr.), whose full stop ends no sentence. A
+sentence's end is . ? ! … or ‽ (*SENTENCE-ENDERS*) and any closing quotes or
+brackets (*SENTENCE-CLOSERS*), then spaces, then more text on the line (not a
+tab, a carriage return or a line break); not after a list item's number, nor
+in code, tables, links or maths (PROSE-TEST, Org's parse read once). The text
+is read once from the start of START's line, the line's own text being what
+the rules read back to, and gone through in one pass: O(END - START)."
+  (let* ((origin (buffer-line-start buffer start))
+         (text (coerce (buffer-string buffer :start origin :end end) '(simple-array character (*))))
+         (size (length text))
+         (prose-p (prose-test buffer))
+         (abbreviations (sentence-abbreviations-in-force))
+         (longest (1+ (reduce #'max abbreviations :key #'length :initial-value 0)))
+         (tails (garamond-abbreviation-tails abbreviations))
+         (gaps '())
+         (octet origin)
+         (i 0))
+    (declare (type (simple-array character (*)) text) (type fixnum size octet i))
+    (flet ((char-before (index) (and (plusp index) (char text (1- index))))
+           (step-back (index) (1- index)))
+      (loop while (< i size)
+            do (let ((c (char text i)))
+                 (if (not (sentence-end-char-p c))
+                     (progn (incf octet (garamond-octets c)) (incf i))
+                     ;; the closers, then the spaces, then a character that is none of the line's end
+                     (let ((j (1+ i)) (o (+ octet (garamond-octets c))))
+                       (declare (type fixnum j o))
+                       (loop while (and (< j size) (sentence-closing-char-p (char text j)))
+                             do (incf o (garamond-octets (char text j))) (incf j))
+                       (let ((k j))
+                         (declare (type fixnum k))
+                         (loop while (and (< k size) (char= (char text k) #\Space)) do (incf k))
+                         (if (and (> k j) (< k size) (not (member (char text k) '(#\Tab #\Return #\Newline))))
+                             (let* ((to (+ o (- k j)))
+                                    (stop (garamond-sentence-end-at j #'char-before #'step-back)))
+                               (when stop
+                                 (let* ((ender-octet (- (- o (loop for m from stop below j
+                                                             sum (garamond-octets (char text m))))
+                                                  (garamond-octets (char text (1- stop)))))
+                                        (stop-octet (+ ender-octet (garamond-octets (char text (1- stop)))))
+                                        (wide (if (and (>= ender-octet start)
+                                                       (garamond-abbreviation-possible-p text stop longest tails)
+                                                       (abbreviation-before-p buffer stop-octet))
+                                                  1
+                                                  spaces)))
+                                   (when (and (>= ender-octet start) (/= (- to o) wide) (funcall prose-p ender-octet))
+                                     (push (list* o to wide) gaps))))
+                               (setf octet to i k))
+                             (progn (incf octet (garamond-octets c)) (incf i))))))))
+      (nreverse gaps))))
 
 (define-command garamond-adjust-spacing (:cursors :once)
   "Make every run of spaces after a sentence's end in the selection, or the
