@@ -19,7 +19,7 @@ Set them in the package's =:config= in your init file:
 #+table: settings *garamond-double-space-on-typing* *garamond-persist* *garamond-follow-declarations* *garamond-mode-line* *garamond-unsuitable-modes*
 
 =special-mode= covers the lists, help and terminals Tuatara makes, where nobody
-writes prose. Garamond will not turn on there and says so.
+writes prose. garamond will not turn on there and says so.
 
 ** Finding out why
 

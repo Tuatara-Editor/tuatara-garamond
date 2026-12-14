@@ -203,6 +203,15 @@ not (a tree of the source without the built grammars), a comment cannot be told 
            (is equal '((19 20 . 2)) (garamond::garamond-gaps b 0 (tuatara.buffer:buffer-size b) 2)))
       (tuatara.buffer:kill-buffer b))))
 
+(define-test (garamond gaps-count-a-raw-byte-as-one-octet)
+  ;; a byte that is no UTF-8 shows as one character and takes one octet, as the text model counts it
+  (let ((b (tuatara.buffer:make-buffer "*garamond-raw*" :text (format nil "~cOne. Two" (code-char #xDCE9)))))
+    (unwind-protect
+         (progn
+           (tuatara.defaults::set-major-mode b 'tuatara.defaults::text-mode)
+           (is equal '((5 6 . 2)) (garamond::garamond-gaps b 0 (tuatara.buffer:buffer-size b) 2)))
+      (tuatara.buffer:kill-buffer b))))
+
 (defun garamond-reference-gaps (buffer start end spaces)
   "What GARAMOND-GAPS finds, found as it was before it went through the text once: the runs of spaces by a
 regular expression, the rules read back in the buffer one run at a time."
@@ -247,6 +256,16 @@ regular expression, the rules read back in the buffer one run at a time."
                  (is equal (garamond-reference-gaps b start end spaces) (garamond::garamond-gaps b start end spaces)
                      "~s from ~d to ~d, ~d spaces" text start end spaces)))
           (tuatara.buffer:kill-buffer b))))))
+
+(define-test (garamond abbreviation-through-the-core-test)
+  ;; an abbreviation after text that starts mid-line, in a later line and after a multi-octet letter gets one space
+  (let ((b (tuatara.buffer:make-buffer "*garamond-abbrev*" :text (format nil "Ünë sees Dr.  Who. Next~%e.g.  this.  End"))))
+    (unwind-protect
+         (progn
+           (tuatara.defaults::set-major-mode b 'tuatara.defaults::text-mode)
+           (is equal '(1 2 1) (mapcar #'cddr (garamond::garamond-gaps b 0 (tuatara.buffer:buffer-size b) 2)))
+           (false (fboundp 'garamond::garamond-abbreviation-possible-p)))
+      (tuatara.buffer:kill-buffer b))))
 
 (define-test (garamond adjust-spacing-once-among-cursors)
   ;; the spacing belongs to the whole buffer: asked and made once, at the real cursor, never once per cursor
